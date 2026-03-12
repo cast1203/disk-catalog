@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:;">
+  <title>Disk Catalog - 외장 디스크 파일 카탈로그</title>
+  <link rel="icon" type="image/x-icon" href="icon.ico">
+  <link rel="icon" type="image/png" href="icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- 비밀번호 입력 오버레이 -->
+  <div class="password-overlay" id="password-overlay">
+    <div class="password-box">
+      <div class="password-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+          <path d="M7 11V7a5 5 0 0110 0v4"/>
+        </svg>
+      </div>
+      <h2 id="password-title">비밀번호 입력</h2>
+      <p id="password-desc" class="password-desc">앱을 사용하려면 비밀번호를 입력하세요</p>
+      <input type="password" id="password-input" class="password-input" placeholder="비밀번호" autofocus>
+      <input type="password" id="password-confirm" class="password-input" placeholder="비밀번호 확인" style="display: none;">
+      <p class="error-message" id="password-error"></p>
+      <button id="password-submit" class="btn btn-primary btn-block">확인</button>
+    </div>
+  </div>
+
+  <div class="app-container">
+    <!-- 사이드바 - 디스크 목록 -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="logo">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"/>
+            <circle cx="12" cy="12" r="3"/>
+            <line x1="12" y1="2" x2="12" y2="6"/>
+          </svg>
+          <span>Disk Catalog</span>
+        </div>
+      </div>
+      
+      <div class="sidebar-actions">
+        <button id="btn-scan" class="btn btn-primary">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12a9 9 0 11-6.219-8.56"/>
+            <polyline points="12,2 12,12 21,12"/>
+          </svg>
+          새 디스크 스캔
+        </button>
+        <button id="btn-find-duplicates" class="btn btn-secondary">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="8" y="2" width="8" height="4" rx="1" ry="1"/>
+            <path d="M16 4h2a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h2"/>
+            <line x1="9" y1="12" x2="15" y2="12"/>
+            <line x1="9" y1="16" x2="15" y2="16"/>
+          </svg>
+          중복 파일 찾기
+        </button>
+      </div>
+      
+      <div class="sidebar-section">
+        <h3>저장된 디스크</h3>
+        <ul id="disk-list" class="disk-list">
+          <!-- 동적으로 추가됨 -->
+        </ul>
+      </div>
+      
+      <div class="sidebar-footer">
+        <button id="btn-settings" class="btn-settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M12 1v6m0 6v6M5.64 5.64l4.24 4.24m4.24 4.24l4.24 4.24M1 12h6m6 0h6M5.64 18.36l4.24-4.24m4.24-4.24l4.24-4.24"/>
+          </svg>
+          설정
+        </button>
+      </div>
+    </aside>
+    
+    <!-- 메인 콘텐츠 -->
+    <main class="main-content">
+      <!-- 상단 툴바 -->
+      <div class="toolbar">
+        <div class="breadcrumb" id="breadcrumb">
+          <span class="breadcrumb-item home" data-path="">홈</span>
+        </div>
+        <div class="toolbar-actions">
+          <div class="search-options">
+            <label class="radio-label">
+              <input type="radio" name="search-scope" value="all" id="search-all">
+              <span>전체검색</span>
+            </label>
+            <label class="radio-label">
+              <input type="radio" name="search-scope" value="disk" id="search-disk" checked>
+              <span>디스크검색</span>
+            </label>
+            <label class="radio-label">
+              <input type="radio" name="search-scope" value="folder" id="search-folder">
+              <span>현재폴더검색</span>
+            </label>
+          </div>
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"/>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input type="text" id="search-input" placeholder="검색어 입력 후 Enter...">
+          </div>
+        </div>
+      </div>
+      
+      <!-- 디스크 정보 패널 -->
+      <div class="disk-info-panel" id="disk-info-panel" style="display: none;">
+        <div class="disk-info-item">
+          <span class="label">디스크 이름</span>
+          <span class="value" id="info-disk-name">-</span>
+        </div>
+        <div class="disk-info-item">
+          <span class="label">스캔 날짜</span>
+          <span class="value" id="info-scan-date">-</span>
+        </div>
+        <div class="disk-info-item">
+          <span class="label">총 파일 수</span>
+          <span class="value" id="info-file-count">-</span>
+        </div>
+        <div class="disk-info-item">
+          <span class="label">스캔 용량</span>
+          <span class="value" id="info-used-size">-</span>
+        </div>
+        <div class="disk-info-item">
+          <span class="label">디스크 전체</span>
+          <span class="value" id="info-disk-total">-</span>
+        </div>
+        <div class="disk-info-item">
+          <span class="label">남은 용량</span>
+          <span class="value" id="info-disk-free">-</span>
+        </div>
+        <div class="disk-info-item storage-info">
+          <span class="label">사용률</span>
+          <div class="storage-bar">
+            <div class="storage-used" id="storage-bar-fill"></div>
+          </div>
+          <span class="value" id="info-usage-percent">-</span>
+        </div>
+      </div>
+      
+      <!-- 컨텐츠 영역: 트리 + 파일 목록 -->
+      <div class="content-area" id="content-area" style="display: none;">
+        <!-- 왼쪽: 폴더 트리 -->
+        <div class="folder-tree-panel" id="folder-tree-panel">
+          <div class="panel-header">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/>
+            </svg>
+            <span>폴더</span>
+          </div>
+          <div class="folder-tree" id="folder-tree">
+            <!-- 트리 동적 생성 -->
+          </div>
+        </div>
+        
+        <!-- 리사이즈 핸들 -->
+        <div class="resize-handle" id="resize-handle"></div>
+        
+        <!-- 오른쪽: 파일 리스트 -->
+        <div class="file-list-panel">
+          <div class="panel-header">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
+              <polyline points="14,2 14,8 20,8"/>
+            </svg>
+            <span id="current-folder-name">파일</span>
+            <span class="file-count" id="file-count-label"></span>
+          </div>
+          <div class="file-list-container">
+            <div class="file-list-header" id="file-list-header">
+              <span class="col-header col-icon"></span>
+              <span class="col-header col-name sortable" data-sort="name" data-col="name">이름 <span class="sort-icon"></span><span class="col-resize" data-col="name"></span></span>
+              <span class="col-header col-ext sortable" data-sort="extension" data-col="ext">확장자 <span class="sort-icon"></span><span class="col-resize" data-col="ext"></span></span>
+              <span class="col-header col-count sortable" data-sort="count" data-col="count">파일수 <span class="sort-icon"></span><span class="col-resize" data-col="count"></span></span>
+              <span class="col-header col-size sortable" data-sort="size" data-col="size">크기 <span class="sort-icon"></span><span class="col-resize" data-col="size"></span></span>
+              <span class="col-header col-date sortable" data-sort="date" data-col="date">수정 날짜 <span class="sort-icon"></span></span>
+            </div>
+            <div class="file-list" id="file-list">
+              <!-- 파일 목록 동적 생성 -->
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- 검색 결과 영역 -->
+      <div class="search-results-area" id="search-results-area" style="display: none;">
+        <div class="panel-header">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"/>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <span>검색 결과</span>
+          <span class="file-count" id="search-result-count"></span>
+          <button class="btn-close-search" id="btn-close-search" title="검색 닫기">✕</button>
+        </div>
+        <div class="search-list-container">
+          <div class="search-list-header" id="search-list-header">
+            <span class="col-header col-disk sortable" data-sort="disk" data-col="disk">디스크 <span class="sort-icon"></span><span class="col-resize" data-col="disk"></span></span>
+            <span class="col-header col-path sortable" data-sort="path" data-col="path">전체 경로 <span class="sort-icon"></span><span class="col-resize" data-col="path"></span></span>
+            <span class="col-header col-file sortable" data-sort="name" data-col="file">파일 <span class="sort-icon"></span><span class="col-resize" data-col="file"></span></span>
+            <span class="col-header col-ext sortable" data-sort="extension" data-col="sext">확장자 <span class="sort-icon"></span><span class="col-resize" data-col="sext"></span></span>
+            <span class="col-header col-count sortable" data-sort="count" data-col="scount">파일수 <span class="sort-icon"></span><span class="col-resize" data-col="scount"></span></span>
+            <span class="col-header col-size sortable" data-sort="size" data-col="ssize">크기 <span class="sort-icon"></span><span class="col-resize" data-col="ssize"></span></span>
+            <span class="col-header col-date sortable" data-sort="date" data-col="sdate">수정 날짜 <span class="sort-icon"></span></span>
+          </div>
+          <div class="search-list" id="search-list">
+            <!-- 검색 결과 동적 생성 -->
+          </div>
+        </div>
+      </div>
+      
+      <!-- 초기 화면 -->
+      <div class="welcome-screen" id="welcome-screen">
+        <div class="welcome-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/>
+          </svg>
+        </div>
+        <h2>디스크 카탈로그에 오신 것을 환영합니다</h2>
+        <p>왼쪽 사이드바에서 저장된 디스크를 선택하거나<br>새 디스크를 스캔하여 시작하세요.</p>
+        <button id="btn-scan-welcome" class="btn btn-primary btn-large">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12a9 9 0 11-6.219-8.56"/>
+            <polyline points="12,2 12,12 21,12"/>
+          </svg>
+          새 디스크 스캔
+        </button>
+      </div>
+      
+      <!-- 하단 상태바 -->
+      <div class="statusbar">
+        <span id="status-text">준비</span>
+        <span id="status-count"></span>
+      </div>
+    </main>
+  </div>
+  
+  <!-- 스캔 모달 -->
+  <div class="modal" id="scan-modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>디스크 스캔</h2>
+        <button class="btn-close" id="btn-close-modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>디스크 이름</label>
+          <input type="text" id="input-disk-name" placeholder="예: 외장 SSD 1TB">
+        </div>
+        <div class="form-group">
+          <label>스캔할 폴더</label>
+          <div class="folder-select">
+            <input type="text" id="input-folder-path" readonly placeholder="폴더를 선택하세요">
+            <button id="btn-browse" class="btn">찾아보기...</button>
+          </div>
+        </div>
+        <div class="scan-progress" id="scan-progress" style="display: none;">
+          <div class="progress-bar">
+            <div class="progress-fill" id="progress-fill"></div>
+          </div>
+          <p class="progress-text" id="progress-text">스캔 중...</p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="btn-cancel-scan">취소</button>
+        <button class="btn btn-primary" id="btn-start-scan">스캔 시작</button>
+      </div>
+    </div>
+  </div>
+  
+  <!-- 확장자 통계 모달 -->
+  <div class="modal" id="stats-modal">
+    <div class="modal-content modal-large">
+      <div class="modal-header">
+        <h2>확장자별 통계</h2>
+        <button class="btn-close" id="btn-close-stats">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="stats-container" id="stats-container"></div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- 중복 파일 찾기 모달 -->
+  <div class="modal" id="duplicates-modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>중복 파일 찾기</h2>
+        <button class="btn-close" id="btn-close-duplicates">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>검색 범위</label>
+          <div class="radio-group">
+            <label class="radio-label">
+              <input type="radio" name="dup-scope" value="all" id="dup-scope-all" checked>
+              <span>전체 디스크</span>
+            </label>
+            <label class="radio-label">
+              <input type="radio" name="dup-scope" value="disk" id="dup-scope-disk">
+              <span>현재 디스크만</span>
+            </label>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>최소 파일 크기</label>
+          <select id="dup-min-size" class="form-select">
+            <option value="0">제한 없음</option>
+            <option value="1024">1 KB 이상</option>
+            <option value="10240">10 KB 이상</option>
+            <option value="102400">100 KB 이상</option>
+            <option value="1048576" selected>1 MB 이상</option>
+            <option value="10485760">10 MB 이상</option>
+            <option value="104857600">100 MB 이상</option>
+          </select>
+        </div>
+        <p class="hint-text">파일명과 크기가 같은 파일을 중복으로 판단합니다.</p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="btn-cancel-duplicates">취소</button>
+        <button class="btn btn-primary" id="btn-start-duplicates">검색 시작</button>
+      </div>
+    </div>
+  </div>
+  
+  <!-- 중복 파일 결과 모달 -->
+  <div class="modal" id="duplicates-result-modal">
+    <div class="modal-content modal-xlarge">
+      <div class="modal-header">
+        <h2>중복 파일 검색 결과</h2>
+        <span class="result-summary" id="dup-result-summary"></span>
+        <button class="btn-close" id="btn-close-dup-result">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="duplicates-list-container">
+          <div class="duplicates-list-header">
+            <span class="dup-col-name">파일명</span>
+            <span class="dup-col-size">크기</span>
+            <span class="dup-col-count">개수</span>
+            <span class="dup-col-locations">위치</span>
+          </div>
+          <div class="duplicates-list" id="duplicates-list">
+            <!-- 동적으로 추가됨 -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- 설정 모달 -->
+  <div class="modal" id="settings-modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>설정</h2>
+        <button class="btn-close" id="btn-close-settings">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="settings-section">
+          <h3>보안</h3>
+          <div class="setting-item">
+            <label>앱 시작 비밀번호</label>
+            <p class="setting-desc">앱을 실행할 때 비밀번호를 입력하도록 설정합니다.</p>
+            <div class="setting-actions">
+              <button id="btn-set-password" class="btn btn-secondary">비밀번호 설정</button>
+              <button id="btn-change-password" class="btn btn-secondary" style="display: none;">비밀번호 변경</button>
+              <button id="btn-remove-password" class="btn btn-secondary" style="display: none;">비밀번호 제거</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- 비밀번호 설정/변경 모달 -->
+  <div class="modal" id="password-manage-modal">
+    <div class="modal-content modal-small">
+      <div class="modal-header">
+        <h2 id="password-manage-title">비밀번호 설정</h2>
+        <button class="btn-close" id="btn-close-password-manage">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group" id="old-password-group" style="display: none;">
+          <label>현재 비밀번호</label>
+          <input type="password" id="old-password-input" class="form-input" placeholder="현재 비밀번호">
+        </div>
+        <div class="form-group">
+          <label>새 비밀번호</label>
+          <input type="password" id="new-password-input" class="form-input" placeholder="새 비밀번호">
+        </div>
+        <div class="form-group">
+          <label>비밀번호 확인</label>
+          <input type="password" id="confirm-password-input" class="form-input" placeholder="비밀번호 확인">
+        </div>
+        <p class="error-message" id="password-manage-error"></p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="btn-cancel-password-manage">취소</button>
+        <button class="btn btn-primary" id="btn-save-password">저장</button>
+      </div>
+    </div>
+  </div>
+  
+  <script src="renderer.js"></script>
+</body>
+</html>

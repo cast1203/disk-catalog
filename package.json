@@ -1,0 +1,45 @@
+{
+  "name": "disk-catalog",
+  "version": "1.2.0",
+  "description": "외장 디스크 파일 카탈로그 앱",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win",
+    "build:portable": "electron-builder --win portable"
+  },
+  "keywords": ["electron", "disk", "catalog", "file-manager"],
+  "author": "Kisu",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^28.0.0",
+    "electron-builder": "^24.9.1"
+  },
+  "dependencies": {
+    "sql.js": "^1.10.0"
+  },
+  "build": {
+    "appId": "com.kisu.disk-catalog",
+    "productName": "Disk Catalog",
+    "icon": "icon.ico",
+    "win": {
+      "target": "nsis",
+      "icon": "icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "installerIcon": "icon.ico",
+      "uninstallerIcon": "icon.ico",
+      "installerHeaderIcon": "icon.ico",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Disk Catalog"
+    },
+    "files": [
+      "**/*",
+      "icon.ico",
+      "icon.png"
+    ]
+  }
+}
